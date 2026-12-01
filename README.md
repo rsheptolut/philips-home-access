@@ -15,6 +15,9 @@ This integration talks to the official cloud, but without the need to involve th
 - **Door** binary sensor — open/closed, from the magnetic contact.
 - **Battery** — the lock's, plus the door sensor's own where one is fitted.
 - **Real-time updates** over the cloud WebSocket (North American data center only): app, keypad and manual operations appear within seconds, with periodic poll as backup.
+- **Access log** (off by default; verified on the Singapore data center only) —
+  an **Access** event for each lock/unlock and a **Last unlocked by** sensor, with
+  the method and the name of the code or fingerprint. See below.
 - **Auto-discovery** — every lock on the account becomes its own device. A paired door sensor is treated as an accessory of its lock.
 - **Locks behind a Wi-Fi gateway** (Bluetooth locks) — each lock is a device
   under its gateway, and commands go through the gateway. This is **unverified**:
@@ -93,6 +96,28 @@ request/response, every raw WebSocket frame with its `msgId` and `timestamp`,
 and how the tracker applied each event (`stale` / `dup` / `changes`, plus the
 resulting state) — enough to reconstruct event ordering.
 
+## Access log
+
+Two entities per lock, both disabled until you enable them on the device's page:
+
+- `event.…_access` — `unlocked` or `locked`, with `name` (as set in the Philips
+  app), `method` (`password`, `admin_password`, `fingerprint`, `key`, `handle`,
+  `open_button`, or `type_<n>` for one not yet known), `slot` and `time`.
+- `sensor.…_last_unlocked_by` — the name, or the method where there is no name.
+  A handle turned from the inside counts as an unlock too.
+
+Good to know before enabling them:
+
+- They store who came and went in Home Assistant's history.
+- The log needs a live session, so Home Assistant may sign in again to read it,
+  which signs out anything else on the same account. Use a dedicated account.
+- The log is read when a poll shows the bolt has moved, and every 15 minutes
+  besides. An event trails the door by up to one poll: 60 s in Singapore.
+- Only the Singapore data center (an Australian account) has been tried.
+  Elsewhere the entities may stay `unknown`; the log then shows one warning and
+  reads back off to every 6 hours. If it works for you, please report it.
+- An event found more than 15 minutes late (after a restart, say) is not fired.
+
 ---
 
 # Developer / library
@@ -144,7 +169,7 @@ Errors are typed (`AuthError`, `HomeAccessConnectionError`, `CommandError`); the
 
 Identity scheme used by the HA integration: config entry = account `uid`, device
 = lock / accessory / gateway `esn`, entity `unique_id` = `{esn}_lock` /
-`{esn}_door` / `{esn}_battery`.
+`{esn}_door` / `{esn}_battery` / `{esn}_access` / `{esn}_last_unlocked_by`.
 
 ## Tests
 

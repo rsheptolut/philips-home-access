@@ -20,7 +20,7 @@ from .exceptions import (
     HomeAccessError,
     HomeAccessResponseError,
 )
-from .models import Datacenter, Lock, LockEvent, TokenSet
+from .models import AccessRecord, Datacenter, Lock, LockEvent, TokenSet
 from .realtime import Realtime, parse_event
 from .session import Account
 from .settings import Settings, load as load_settings
@@ -28,7 +28,8 @@ from .tracker import ApplyResult, LockState, LockTracker
 
 __all__ = [
     "HomeAccess", "Account", "Realtime", "parse_event",
-    "Settings", "load_settings", "Lock", "LockEvent", "TokenSet", "Datacenter",
+    "Settings", "load_settings", "AccessRecord", "Lock", "LockEvent", "TokenSet",
+    "Datacenter",
     "LockTracker", "LockState", "ApplyResult",
     "HomeAccessError", "AuthError", "HomeAccessConnectionError",
     "HomeAccessResponseError", "CommandError",
