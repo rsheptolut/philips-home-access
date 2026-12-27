@@ -359,6 +359,25 @@ class HomeAccess:
                 return updated
         return l
 
+    async def async_access_log(self, esn: str, page: int = 0) -> list[dict[str, Any]]:
+        """One page of the access log's raw rows, newest first ([] past the end).
+
+        Parse rows with AccessRecord.from_row. Raises HomeAccessResponseError
+        where the lock's datacenter doesn't serve the log.
+        """
+        l = await self.async_get(esn)
+        # `lang` is required (400 without it); `timeZone`, which the app may
+        # also send, makes no difference: row times are epoch seconds.
+        resp = await self.client(l.datacenter_code).post(
+            constants.ACCESS_LOG_PATH, json={"wifiSN": esn, "page": page},
+            headers={"lang": self.settings.language})
+        rows = resp.get("data")
+        if str(resp.get("code")) != "200" or not isinstance(rows, (list, type(None))):
+            raise HomeAccessResponseError(
+                f"access log: code={resp.get('code')!r} "
+                f"msg={resp.get('msg') or resp.get('message')!r}")
+        return rows or []
+
     async def async_query_attr(self, esn: str) -> dict[str, Any]:
         l = await self.async_get(esn)
         return await self.client(l.datacenter_code).post_signed(

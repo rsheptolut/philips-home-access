@@ -74,6 +74,11 @@ class Lock:
         return constants.MAGNETIC_STATUS.get(self.raw.get("magneticStatus"))
 
     @property
+    def open_status_time(self) -> int | None:
+        """Epoch of the last bolt change; the same clock as the access log."""
+        return _int(self.raw.get("openStatusTime"))
+
+    @property
     def master_sn(self) -> str:
         """The device this one hangs off: the lock an accessory is paired to,
         or the gateway a gateway lock talks through ("" for a direct lock)."""
@@ -134,6 +139,59 @@ class Lock:
                    user_number_id=d.get("user_number_id", 0),
                    nickname=d.get("nickname", ""), online=d.get("online", True),
                    raw=dict(d.get("raw") or {}))
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass(frozen=True)
+class AccessRecord:
+    """One lock or unlock from the cloud's access log."""
+    id: str
+    time: int                   # epoch seconds, by the lock's clock
+    recorded: int               # epoch seconds, when the cloud stored it
+    action: str                 # unlocked | locked
+    method: str | None = None   # see constants.ACCESS_METHOD; None on a lock row
+    name: str | None = None     # the code's or fingerprint's name in the app, if it has one
+    slot: int | None = None     # its number
+
+    @property
+    def order(self) -> tuple[int, int, str]:
+        """Sort key: the order the cloud received them in.
+
+        Not `time`: the lock's clock can run backwards, or come back a day
+        behind after a battery swap.
+        """
+        return (self.recorded, self.time, self.id)
+
+    @classmethod
+    def from_row(cls, row: Any) -> "AccessRecord | None":
+        """Parse a row; None if it is not an access or not a shape we know."""
+        if not isinstance(row, dict):
+            return None
+        action = constants.ACCESS_ACTION.get(_int(row.get("type")))
+        rid, time = row.get("id"), _int(row.get("time"))
+        if action is None or not rid or time is None:
+            return None
+        method = None
+        if (kind := _int(row.get("pwdType"))) is not None:
+            method = constants.ACCESS_METHOD.get(kind, f"type_{kind}")
+        slot = _int(row.get("pwdNum"))
+        if method == "password" and slot == constants.ACCESS_ADMIN_SLOT:
+            method = "admin_password"
+        name = str(row.get("pwdNickname") or "").strip()
+        if name.startswith(constants.ACCESS_UNNAMED_PREFIX):
+            name = ""
+        recorded = _int(row.get("createTime"))   # ms
+        return cls(id=str(rid), time=time,
+                   recorded=recorded // 1000 if recorded else time,
+                   action=action, method=method,
+                   name=name or None,
+                   slot=slot)
 
 
 @dataclass

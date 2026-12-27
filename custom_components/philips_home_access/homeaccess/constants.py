@@ -102,8 +102,9 @@ TOKEN_HEADER = "token"
 ENCRYPT_DATA_HEADER = "encrypt_data"
 
 # Server rejects an expired/invalid token as HTTP 200 with this body code
-# (string "444", msg "Not logged in").
-AUTH_FAIL_CODES = {"444"}
+# (string "444", msg "Not logged in"). The access-log endpoint says 455 instead
+# (int, "token verification failed").
+AUTH_FAIL_CODES = {"444", "455"}
 
 # --- Endpoint paths --------------------------------------------------------
 DEVICE_LIST_PATH = "/homeaccess/device/list"
@@ -117,6 +118,9 @@ GATEWAY_CLOSE_PATH = "/v3/gateway/set-lock-close"
 QUERY_ATTR_PATH = "/v4/device/query-device-attr"
 QUERY_VERSION_PATH = "/v4/device/query-device-versioninfo"
 DTIM_WAKE_PATH = "/v3/device/dtim-wake"
+# The access log, newest first, ten rows a page, pages from 0. Verified only on
+# PhilipsSingapore.
+ACCESS_LOG_PATH = "/philips/record/operation/list"
 PART_LIST_PATH = "/v3/user/part/list"
 CHECK_TOKEN_PATH = "/v3/user/check-user-token"
 
@@ -149,6 +153,19 @@ DOOR_EVENT_CODE = {1: "opened", 2: "closed"}
 
 # action snapshot / device-list openStatus mapping (deadbolt bolt state).
 OPEN_STATUS = {1: "locked", 2: "unlocked"}
+
+# --- Access log decoding (PhilipsSingapore) --------------------------------
+# Row `type`. Rows about managing codes (3 added, 12 renamed) or sharing the
+# lock (13) are not accesses and have no entry here.
+ACCESS_ACTION = {1: "unlocked", 2: "locked"}
+# Row `pwdType` on an unlock, named after the row's own text.
+ACCESS_METHOD = {0: "password", 4: "fingerprint", 9: "key",
+                 10: "open_button", 11: "handle"}
+# The master code's `pwdNum` (its pwdType is an ordinary password's).
+ACCESS_ADMIN_SLOT = 254
+# Start of the placeholder `pwdNickname` ("number 106") on rows nobody named:
+# the handle, the key, the admin password.
+ACCESS_UNNAMED_PREFIX = "\u7f16\u53f7"
 
 # device-list magneticStatus -> door contact state. Best-effort: only observed
 # closed (=2) so far; the open (=1) mapping mirrors the door eventCode and

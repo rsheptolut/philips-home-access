@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .access_log import AccessLog
 from .const import DOMAIN, FAST_POLL_INTERVAL, SLOW_POLL_INTERVAL
 from .homeaccess import (
     AuthError,
@@ -36,6 +39,7 @@ class PhilipsCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self._trackers: dict[str, LockTracker] = {}
         self._realtimes: dict[str, Realtime] = {}   # datacenter code -> listener
         self._ws_tasks: list = []
+        self.access_logs: dict[str, AccessLog] = {}   # esn -> log being watched
         self._gateway_kinds_logged: set[tuple[str, str]] = set()
 
     # -- safety-net poll ----------------------------------------------------
@@ -64,7 +68,34 @@ class PhilipsCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self._update_poll_interval()
         _LOGGER.debug("poll: %d lock(s): %s", len(locks),
                       {esn: tr.state.summary() for esn, tr in self._trackers.items()})
+        await self._update_access_logs()
         return {esn: tr.state for esn, tr in self._trackers.items()}
+
+    # -- access log ---------------------------------------------------------
+    @callback
+    def watch_access_log(self, esn: str) -> Callable[[], None]:
+        """Read `esn`'s access log from now on; returns how to stop."""
+        log = self.access_logs.setdefault(esn, AccessLog(self.client, esn))
+        log.watchers += 1
+
+        @callback
+        def _stop() -> None:
+            log.watchers -= 1
+            if not log.watchers:
+                self.access_logs.pop(esn, None)
+
+        return _stop
+
+    async def _update_access_logs(self) -> None:
+        for esn, log in list(self.access_logs.items()):
+            lock = self.locks.get(esn)
+            try:
+                await log.async_update(lock.open_status_time if lock else None,
+                                       time.monotonic())
+            except AuthError as e:
+                # The cloud refused a re-login. device/list may go on answering
+                # a dead token, so this can be the first to find out.
+                raise ConfigEntryAuthFailed(str(e)) from e
 
     def _update_poll_interval(self) -> bool:
         """Slow-poll only while realtime is genuinely carrying every lock.

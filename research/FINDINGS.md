@@ -303,6 +303,28 @@ manual changes.
   buttons is not traced yet (start from the callers of the open-device Retrofit
   method in `kk5`: `j6d`, `pbc`, `y0d`).
 
+## Access log (verified live on PhilipsSingapore, 2026-12-01)
+`POST {api_base}/philips/record/operation/list`, plain body `{wifiSN, page}`,
+the usual `token` and `k-*` headers plus `lang`. Tried on one DDL709, with an account the
+lock is shared to. Other datacenters are untested. The Singapore host answers
+404 to `/v3/device/operation-list`, `/v3/user/part/list`,
+`/v3/user/check-user-token` and the `/v4/device/query-device-*` calls.
+- **Pages start at 0**, ten rows each, newest first (`page: -1` answers as 0).
+  Starting at 1 silently misses the newest ten rows. No `page` -> code 500. Past
+  the end, or for an unknown serial -> code 200 with no `data`.
+- `lang` is required (code 400 without). `timeZone` made no difference: row
+  times are epochs. Rows come with an English `textContent`.
+- A bad token -> HTTP 200 with **`code: 455`** ("token verification failed"),
+  not 444.
+- Row: `id`, `time` (epoch s), `createTime` (epoch **ms**, 1-2 s after `time`),
+  `type`, `textContent`; an unlock adds `pwdType`, `pwdNum`, `pwdNickname`.
+  - `type`: 1 unlocked, 2 locked, 3 code added, 12 code renamed, 13 lock shared.
+  - `pwdType`: 0 password (`pwdNum` 254 = admin), 4 fingerprint, 9 mechanical
+    key, 10 open button, 11 handle. Unnamed ones get a Chinese "number N" as
+    `pwdNickname`.
+- device/list `openStatusTime` equals the newest lock/unlock row's `time`, so the
+  poll says when the log is worth reading.
+
 ## Tooling produced
 - `index.android.bundle` — extracted Hermes bytecode (HBC v96).
 - `bundle.decompiled.js` — 55 MB pseudo-JS (hermes-dec). Grep this for logic.
