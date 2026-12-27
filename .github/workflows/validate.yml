@@ -6,20 +6,36 @@ on:
   pull_request:
   schedule:
     - cron: "30 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   hassfest:
     name: hassfest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
+  # The Marketplace (formerly HACS) still validates with hacs/action.
   hacs:
     name: HACS
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # The action downloads hacs.json from raw.githubusercontent.com and calls
+      # the file "invalid" when that download fails, so give it a second try. A
+      # real problem fails both times. Drop the retry once this is released:
+      # https://github.com/hacs/integration/pull/5741
       - uses: hacs/action@main
+        id: first
+        continue-on-error: true
+        with:
+          category: integration
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+      - if: steps.first.outcome == 'failure'
+        uses: hacs/action@main
         with:
           category: integration
