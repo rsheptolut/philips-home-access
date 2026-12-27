@@ -27,7 +27,10 @@ This integration talks to the official cloud, but without the need to involve th
 
 ### Step 1
 
-**HACS:** ⋮ → Search for "Philips Home Access" → click Download → restart Home Assistant.
+**Home Assistant 2026.11 or newer:** Settings → Marketplace → search for "Philips Home Access" → download it → restart Home Assistant.
+Or [open it in your Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rsheptolut&repository=philips-home-access&category=integration).
+
+**Home Assistant 2026.10 or older:** HACS → search for "Philips Home Access" → click Download → restart Home Assistant.
 
 **Manual:** copy `custom_components/philips_home_access/` into
 `config/custom_components/` and restart.

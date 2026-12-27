@@ -1,8 +1,10 @@
 {
   "domain": "philips_home_access",
   "name": "Philips Home Access",
+  "categories": ["security_safety.locks_access"],
   "codeowners": ["@rsheptolut"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "documentation": "https://github.com/rsheptolut/philips-home-access",
   "integration_type": "hub",
   "iot_class": "cloud_push",
